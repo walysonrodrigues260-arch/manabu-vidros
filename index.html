@@ -2887,6 +2887,8 @@ function esModalHTML(){
   }
   const ph=ES.photos.filter(p=>p.gid===M.id).slice().reverse();
   if(ph.length)s+='<div><h3 class="muted" style="font-size:12px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.06em">Fotografias</h3><div class="thumbs">'+ph.map(p=>'<div style="text-align:center"><img class="thumb" style="width:64px;height:64px" alt="Foto" src="'+(ES.th.get(p.id)||"")+'" data-act="esph" data-pid="'+p.id+'"><div class="muted" style="font-size:10px">'+fmtD(p.at)+"<br>"+esc((ST_[p.status]||{}).l||"")+"</div></div>").join("")+"</div></div>";
+  if(!isP&&role==="eng"&&esArea(M.f)){const x=/-x\d+$/.test(M.id),pl=ES.pos.has(M.id);
+    s+='<div style="border-top:1px solid var(--line);padding-top:10px"><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Corrigir lançamento</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="esmmove" data-id="'+M.id+'" style="min-height:44px">'+(pl?"Mudar de lugar na planta":"Marcar na planta")+'</button>'+(pl?'<button class="btn" data-act="esmunpos" data-id="'+M.id+'" style="min-height:44px">Tirar da planta</button>':"")+(x?'<button class="btn" data-act="esmdel" data-id="'+M.id+'" style="min-height:44px;color:#d64545;border-color:#d64545">Excluir esta esquadria</button>':"")+'</div>'+(x?'<div class="muted" style="font-size:12px;margin-top:6px">Excluir só funciona enquanto ela estiver pendente e sem fotos.</div>':'<div class="muted" style="font-size:12px;margin-top:6px">Esta esquadria é do projeto, não dá para excluir. Dá para mudar de lugar ou tirar da planta.</div>')+'</div>'}
   s+='<div class="err" id="eserr" role="alert"></div><div class="row">'+(ed?'<button class="btn primary" data-act="essave">Salvar</button>':"")+'<button class="btn" data-act="esclose">'+(ed?"Cancelar":"Fechar")+"</button></div>";
   return s+"</div>";
 }
@@ -3174,6 +3176,9 @@ document.addEventListener("click",async e=>{
   if(a==="eslf"){ES.L.f=+el.dataset.f;render();return}
   if(a==="eslq"){ES.L.qty=Math.max(1,Math.min(50,ES.L.qty+(+el.dataset.d)));render();return}
   if(a==="eslpos"){const id=el.dataset.id,m=/^E(\d+)-/.exec(id);ES.sub="pav";ES.floor=+m[1];ES.posMode=true;ES.posSel=id;render();window.scrollTo(0,0);return}
+  if(a==="esmmove"){const id=el.dataset.id,m=/^E(\d+)-/.exec(id);esClose();ES.sub="pav";ES.floor=+m[1];ES.posMode=true;ES.posSel=id;ES.lan.pt=null;render();window.scrollTo(0,0);return}
+  if(a==="esmunpos"){const id=el.dataset.id;if(!confirm("Tirar esta esquadria da planta? Ela continua na lista, só some o marcador."))return;esClose();await esPosSave(id,null);render();toast("Tirada da planta.");return}
+  if(a==="esmdel"){const id=el.dataset.id;if(!confirm("Excluir esta esquadria lançada? Ela some da lista e da planta."))return;try{await srv("apiEsqUnlaunch",AUTH,id);ES.pos.delete(id);esClose();await esqLoad(true);toast("Excluída.")}catch(x){toast((x&&x.message)||"Erro ao excluir.")}return}
   if(a==="esldel"){const id=el.dataset.id;if(!confirm("Excluir esta esquadria lançada? Só é possível enquanto estiver pendente e sem fotos."))return;try{await srv("apiEsqUnlaunch",AUTH,id);ES.pos.delete(id);await esqLoad(true);toast("Excluída.")}catch(x){toast((x&&x.message)||"Erro.")}return}
   if(a==="eslgo"){const L=ES.L,R=esRows(),cur=R.find(r=>r.oc+"|"+r.n===L.key);if(!cur)return;
     if(cur.saldo-L.qty<0&&!confirm("O item "+cur.code+" tem saldo "+cur.saldo+" e você vai lançar "+L.qty+". Isso passa do contrato. Lançar mesmo assim?"))return;

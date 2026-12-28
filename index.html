@@ -1562,7 +1562,9 @@ function render(){
   let badge=0;if(role==="eng")badge=[...C.glasses.values()].filter(g=>g.validated===false).length+esPend().length;
   $("#tabs").innerHTML=tabs.map(t=>{const bn=t.k==="validar"?badge:t.k==="notif"&&tab!=="notif"?notifUnread():0;return '<button data-act="tab" data-t="'+t.k+'" aria-selected="'+(tab===t.k)+'">'+tabIco(t.k)+'<span class="tl">'+t.l+"</span>"+(bn?'<span class="tbd" aria-label="'+bn+' pendente(s)">'+bn+"</span>":"")+"</button>"}).join("");navLayout();
   const loading=!loaded;
+  const _sp=document.querySelector(".espan"),_ps=_sp?[_sp.scrollLeft,_sp.scrollTop,ES.floor]:null;
   $("#view").innerHTML=loading?ldPanel(0,"Carregando dados…"):crumb()+VIEWS[tab]();
+  if(_ps){const n=document.querySelector(".espan");if(n&&_ps[2]===ES.floor){const fix=()=>{n.scrollLeft=_ps[0];n.scrollTop=_ps[1]};fix();const im=n.querySelector("img");if(im&&!im.complete)im.addEventListener("load",fix,{once:true})}}
   setTimeout(fillThumbs,30);fillLogos();
   if(tab==="planta"&&loaded)v3Mount();
   const sb=$("#selbar"),show=selMode&&tab==="planta"&&canEdit();
@@ -2500,7 +2502,7 @@ const PM_ST={OK:{l:"Sem problema",c:"#1f9d55"},QUEB:{l:"Com problema",c:"#d64545
 const PFX={PORC:{t:"Porcelanato da viga",sub:"Porcelanato da viga quebrado · controle separado, não mexe no status dos vidros",cnt:"Pavimentos com quebra",hint:"Toque no número do vidro que está com o porcelanato da viga quebrado (vermelho).",on:"porcelanato quebrado",st:PC_ST},PM:{t:"Passa-mão",sub:"Passa-mão · controle separado, visível só para o Engenheiro e o Estagiário",cnt:"Pavimentos com problema",hint:"Toque no número do vidro que está com problema no passa-mão (vermelho).",on:"passa-mão com problema",st:PM_ST}};
 const pfx=()=>PFX[ES.pfx||"PORC"];
 let ESQACC=null;
-const ES={pz:1,rows:new Map(),photos:[],loaded:false,loading:false,floor:1,th:new Map(),contr:null,showC:false,M:null,sub:"pav",extras:[],pos:new Map(),L:{f:44,key:"",amb:"",qty:1},az:{},posMode:false,posSel:null,itF:"all",lan:{on:false,pt:null,key:"",amb:"",qty:1}};
+const ES={pz:1,rows:new Map(),photos:[],loaded:false,loading:false,floor:1,th:new Map(),contr:null,showC:false,M:null,sub:"pav",extras:[],pos:new Map(),L:{f:44,key:"",amb:"",qty:1},az:{},posMode:false,posSel:null,itF:"all",lan:{pt:null,f:0,key:"",amb:"",qty:1,q:""}};
 const esIco=(st,sz)=>{sz=sz||26;const c=(ES_ST[st]||PC_ST[st]||{c:"#8c97a4"}).c;
   const inner=st==="PEND"?'<path d="M8 12h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>':
   st==="CONTORNO"?'<rect x="7.5" y="7.5" width="9" height="9" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/>':
@@ -2632,14 +2634,15 @@ function vEsqPav(){
 function esPlanArea(f,items){
   const img=ESQ_AREA_IMG[f],eng=role==="eng";
   if(!img)return '<div class="panel"><h2 style="margin:0 0 4px">Itens da área comum</h2><div class="hint">Esta área não tem planta (é fachada). Use os cartões abaixo e o "Marcar em lote".</div></div>';
-  const z=ES.az[f]||1,lm=eng&&ES.lan.on,pm=eng&&ES.posMode,placed=items.filter(i=>ES.pos.has(i.id)),un=items.filter(i=>!ES.pos.has(i.id));
+  const z=ES.az[f]||1,lm=!!(eng&&ES.lan.pt&&ES.lan.f===f),pm=eng&&ES.posMode,placed=items.filter(i=>ES.pos.has(i.id)),un=items.filter(i=>!ES.pos.has(i.id));
   if(pm&&ES.posSel&&!items.some(i=>i.id===ES.posSel))ES.posSel=null;
   let mk="";
   placed.forEach(i=>{const q=ES.pos.get(i.id),st=esSt(i.id),c=ES_ST[st].c,sel=pm&&ES.posSel===i.id;
     mk+='<button class="esmk'+(sel?" sel":"")+'" data-act="'+(pm?"espsel":"esopen")+'" data-id="'+i.id+'" style="left:'+(q[0]*100).toFixed(2)+'%;top:'+(q[1]*100).toFixed(2)+'%;--c:'+c+'" aria-label="'+esc(i.tip.n+", "+ES_ST[st].l)+'">'+esc(i.tip.n)+"</button>"});
-  let s='<div class="panel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Planta · '+esFN(f)+'</h2><span class="row" style="gap:6px"><button class="btn" data-act="esaz" data-d="-1" aria-label="Afastar">−</button><button class="btn" data-act="esaz" data-d="1" aria-label="Aproximar">+</button>'+(eng?'<button class="btn'+(lm?" primary":"")+'" data-act="eslam">'+(lm?"Terminar lançamento":"Lançar na planta")+'</button><button class="btn'+(pm?" primary":"")+'" data-act="espm">'+(pm?"Terminar":"Posicionar")+"</button>":"")+'</span></div>';
-  s+='<div class="hint" style="margin-bottom:8px">'+(lm?"<b>Lançar na planta:</b> toque no lugar onde fica a esquadria nova, depois escolha o item do contrato logo abaixo da planta.":pm?"<b>1.</b> Escolha a esquadria na lista abaixo da planta. <b>2.</b> Toque na planta no lugar dela. Para mudar uma já posicionada, toque nela e depois no novo lugar.":"Toque numa esquadria para ver os dados"+(esUp()?" e registrar o andamento":" e as fotos")+". Arraste a planta com o dedo ou o mouse; use + e − (ou pinça no celular, Ctrl + roda no computador) para aproximar.")+' <b>'+placed.length+"</b> de "+items.length+" na planta.</div>";
-  s+='<div class="espan" style="overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior:contain"><div class="esai" data-act="esplt" data-f="'+f+'" style="position:relative;width:'+Math.round(z*100)+'%;'+(pm||lm?"cursor:crosshair;":"")+'"><img src="'+img+'" alt="Planta de '+esc(esFN(f))+'" draggable="false" style="display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none">'+mk+(lm&&ES.lan.pt?'<span class="esmk sel" style="left:'+(ES.lan.pt[0]*100).toFixed(2)+'%;top:'+(ES.lan.pt[1]*100).toFixed(2)+'%;--c:#1f9d55;pointer-events:none">novo</span>':"")+"</div></div>";
+  let s='<div class="panel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Planta · '+esFN(f)+'</h2><span class="row" style="gap:6px"><button class="btn" data-act="esaz" data-d="-1" aria-label="Afastar">−</button><button class="btn" data-act="esaz" data-d="1" aria-label="Aproximar">+</button>'+(eng?'<button class="btn'+(pm?" primary":"")+'" data-act="espm">'+(pm?"Terminar":"Posicionar")+"</button>":"")+'</span></div>';
+  if(eng&&!pm)s+='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;padding:8px 12px;border-radius:10px;background:#e8f1fb;color:#0b3a66;font-size:13px;font-weight:600"><span style="font-size:20px;line-height:1">＋</span><span>Para lançar uma esquadria nova: <u>segure o dedo (ou o clique) na planta</u>, no lugar dela.</span></div>';
+  s+='<div class="hint" style="margin-bottom:8px">'+(pm?"<b>1.</b> Escolha a esquadria na lista abaixo da planta. <b>2.</b> Toque na planta no lugar dela. Para mudar uma já posicionada, toque nela e depois no novo lugar.":"Toque numa esquadria para ver os dados"+(esUp()?" e registrar o andamento":" e as fotos")+". Arraste a planta com o dedo ou o mouse; use + e − (ou pinça no celular, Ctrl + roda no computador) para aproximar.")+' <b>'+placed.length+"</b> de "+items.length+" na planta.</div>";
+  s+='<div class="espan" style="overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior:contain"><div class="esai" data-act="esplt" data-f="'+f+'" style="position:relative;width:'+Math.round(z*100)+'%;'+(pm?"cursor:crosshair;":"")+'"><img src="'+img+'" alt="Planta de '+esc(esFN(f))+'" draggable="false" style="display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none">'+mk+(lm&&ES.lan.pt?'<span class="esmk sel" style="left:'+(ES.lan.pt[0]*100).toFixed(2)+'%;top:'+(ES.lan.pt[1]*100).toFixed(2)+'%;--c:#1f9d55;pointer-events:none">novo</span>':"")+"</div></div>";
   if(lm)s+=esLanForm(f);
   if(pm){
     s+='<div class="muted" style="font-size:12px;margin:10px 0 4px">'+(un.length?"Falta posicionar ("+un.length+"):":"Todas já estão na planta. Toque numa marcação para mudar de lugar.")+'</div><div class="chips">'+un.map(i=>'<button class="chip st" data-act="espsel" data-id="'+i.id+'" aria-pressed="'+(ES.posSel===i.id)+'">'+esc(i.tip.n)+(i.amb?" · "+esc(i.amb):"")+"</button>").join("")+"</div>";
@@ -2648,19 +2651,25 @@ function esPlanArea(f,items){
   }
   return s+"</div>";
 }
+const esLN=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function esLanList(f){
+  const L=ES.lan,R=esRows().filter(r=>r.tids.length),q=esLN(L.q).trim();
+  const here=new Set(esItems(f).map(i=>i.tid));
+  const row=r=>'<button class="esli" data-act="eslpick" data-k="'+r.oc+"|"+r.n+'" style="display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;min-height:46px;margin-bottom:6px"><span style="font-size:14px"><b>'+esc(r.code)+"</b> · "+esc(r.loc)+'</span><span style="font-size:12px;white-space:nowrap;color:'+(r.saldo>0?"#1f9d55":"#d64545")+'">saldo '+r.saldo+" de "+r.q+"</span></button>";
+  if(q){const m=R.filter(r=>esLN(r.code+" "+r.loc).includes(q));return m.length?m.map(row).join(""):'<div class="muted" style="font-size:13px;padding:8px 2px">Nenhum item com "'+esc(L.q)+'".</div>'}
+  const h=R.filter(r=>r.tids.some(t=>here.has(t))),o=R.filter(r=>!h.includes(r));
+  return (h.length?'<div class="muted" style="font-size:12px;margin:2px 0 6px">Já previstos nesta área</div>'+h.map(row).join(""):"")+(o.length?'<div class="muted" style="font-size:12px;margin:10px 0 6px">Todos os itens do contrato</div>'+o.map(row).join(""):"");
+}
 function esLanForm(f){
   const L=ES.lan;
-  if(!ES.contr){esContrLoad();return ldPanel(0,"Carregando itens do contrato…")}
-  if(!L.pt)return '<div class="muted" style="font-size:13px;margin-top:10px">Toque na planta para escolher o lugar.</div>';
-  const G=esLOpts(),R=esRows(),cur=R.find(r=>r.oc+"|"+r.n===L.key);
-  let s='<div style="margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe"><div style="font-weight:700;margin-bottom:8px">Lançar em '+esc(esFN(f))+'</div>';
-  s+='<div class="muted" style="font-size:12px;margin-bottom:4px">Item do contrato</div><select id="eslpit" style="width:100%;min-height:44px;font-size:15px"><option value="">Escolha o item…</option>'+Object.keys(G).map(oc=>'<optgroup label="'+esc(ES_ORC[oc])+'">'+G[oc].map(r=>'<option value="'+oc+"|"+r.n+'"'+(L.key===oc+"|"+r.n?" selected":"")+">"+esc(r.code+" · "+r.loc)+" — saldo "+r.saldo+" de "+r.q+"</option>").join("")+"</optgroup>").join("")+"</select>";
-  s+='<div class="muted" style="font-size:12px;margin:10px 0 4px">Local / ambiente (opcional)</div><input id="eslpamb" type="text" maxlength="60" value="'+esc(L.amb)+'" placeholder="Ex.: Depósito 3" style="width:100%;min-height:44px;font-size:15px;box-sizing:border-box">';
-  s+='<div class="muted" style="font-size:12px;margin:10px 0 4px">Quantidade neste lugar</div><div class="row" style="gap:10px;align-items:center"><button class="btn" data-act="eslpq" data-d="-1" style="min-width:48px;min-height:44px">−</button><b style="font-size:20px;min-width:36px;text-align:center">'+L.qty+'</b><button class="btn" data-act="eslpq" data-d="1" style="min-width:48px;min-height:44px">+</button></div>';
-  if(cur){const t=ESQ_DATA.T[cur.tids[0]],after=cur.saldo-L.qty;
-    s+='<div style="margin-top:10px;font-size:13px;line-height:1.45"><b>'+esc(cur.code)+"</b> · "+esc(cur.loc)+" · "+(cur.w/1000).toFixed(2).replace(".",",")+" × "+(cur.h/1000).toFixed(2).replace(".",",")+" m"+(t&&t.V?" · "+esc(t.V):"")+'<br>Saldo: <b>'+cur.saldo+"</b> de "+cur.q+" → depois: <b style=\"color:"+(after<0?"#d64545":"#1f9d55")+'">'+after+"</b>"+(after<0?" (passa do contrato)":"")+"</div>"}
-  s+='<div class="row" style="margin-top:12px;gap:8px"><button class="btn primary" data-act="eslpgo" style="min-height:48px;flex:1"'+(cur?"":" disabled")+'>Lançar aqui</button><button class="btn" data-act="eslpno" style="min-height:48px">Cancelar</button></div></div>';
-  return s;
+  const box=(inner)=>'<div id="eslsheet" style="position:fixed;left:0;right:0;bottom:0;z-index:60;max-height:64vh;overflow:auto;background:#fff;color:#111;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.28);padding:14px 16px 20px;box-sizing:border-box"><div style="max-width:720px;margin:0 auto"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px"><b style="font-size:16px">Lançar aqui · '+esc(esFN(f))+'</b><button class="btn" data-act="eslpno" style="min-height:40px">Cancelar</button></div>'+inner+"</div></div>";
+  if(!ES.contr){esContrLoad();return box('<div class="muted">Carregando itens do contrato…</div>')}
+  const cur=esRows().find(r=>r.oc+"|"+r.n===L.key);
+  if(!cur)return box('<input id="eslpbusca" type="search" autocomplete="off" value="'+esc(L.q)+'" placeholder="Buscar item: PA-04, coworking, PV…" style="width:100%;min-height:46px;font-size:16px;box-sizing:border-box;margin-bottom:10px"><div id="eslplist">'+esLanList(f)+"</div>");
+  const t=ESQ_DATA.T[cur.tids[0]],after=cur.saldo-L.qty;
+  return box('<div style="display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe">'+esDraw(t,72,58)+'<div style="flex:1;font-size:13px;line-height:1.45"><b>'+esc(cur.code)+"</b> · "+esc(cur.loc)+"<br>"+(cur.w/1000).toFixed(2).replace(".",",")+" × "+(cur.h/1000).toFixed(2).replace(".",",")+" m"+(t&&t.V?" · "+esc(t.V):"")+'<br>Saldo <b>'+cur.saldo+"</b> de "+cur.q+" → depois: <b style=\"color:"+(after<0?"#d64545":"#1f9d55")+'">'+after+"</b>"+(after<0?" (passa do contrato)":"")+'</div><button class="btn" data-act="eslptroca" style="min-height:40px">Trocar</button></div>'
+    +'<div class="row" style="gap:12px;align-items:flex-end;margin-top:12px;flex-wrap:wrap"><div style="flex:1;min-width:160px"><div class="muted" style="font-size:12px;margin-bottom:4px">Local (opcional)</div><input id="eslpamb" type="text" maxlength="60" value="'+esc(L.amb)+'" placeholder="Ex.: Depósito 3" style="width:100%;min-height:46px;font-size:16px;box-sizing:border-box"></div><div><div class="muted" style="font-size:12px;margin-bottom:4px">Quantidade</div><div class="row" style="gap:8px;align-items:center"><button class="btn" data-act="eslpq" data-d="-1" style="min-width:46px;min-height:46px">−</button><b style="font-size:20px;min-width:30px;text-align:center">'+L.qty+'</b><button class="btn" data-act="eslpq" data-d="1" style="min-width:46px;min-height:46px">+</button></div></div></div>'
+    +'<button class="btn primary" data-act="eslpgo" style="min-height:50px;width:100%;margin-top:14px;font-size:16px">Lançar aqui</button>');
 }
 /* ---- planta como mapa: arrastar com o mouse, pinça no celular, Ctrl+roda para aproximar ---- */
 function esZoomSet(z,cx,cy){
@@ -2700,6 +2709,31 @@ function esZoomSet(z,cx,cy){
     esZoomSet(pin.z*dist(e.touches)/pin.d,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2);
   },{passive:false});
   document.addEventListener("touchend",e=>{if(e.touches.length<2)pin=null},{passive:true});
+})();
+
+/* ---- segurar na planta (meio segundo) abre "Lançar aqui" ---- */
+(function(){
+  let t=null,st=null;
+  const stop=()=>{if(t){clearTimeout(t);t=null}st=null};
+  document.addEventListener("pointerdown",e=>{
+    const im=e.target.closest&&e.target.closest(".esai");
+    if(!im||role!=="eng"||ES.posMode||e.button>0||(e.target.closest&&e.target.closest(".esmk")))return;
+    if(!e.isPrimary){stop();return}
+    st={x:e.clientX,y:e.clientY,im};
+    t=setTimeout(()=>{
+      if(!st)return;const r=st.im.getBoundingClientRect(),x=Math.max(0,Math.min(1,(st.x-r.left)/r.width)),y=Math.max(0,Math.min(1,(st.y-r.top)/r.height));
+      window.__esDrag=Date.now()+700;
+      ES.lan.pt=[Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4];ES.lan.f=ES.floor;ES.lan.key="";ES.lan.q="";st=null;t=null;
+      if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
+      render();
+      const mk=document.querySelector(".esmk.sel[style*='#1f9d55']");if(mk){const b=mk.getBoundingClientRect();if(b.bottom>innerHeight*0.36)window.scrollBy({top:b.bottom-innerHeight*0.3,behavior:"smooth"})}
+    },520);
+  });
+  document.addEventListener("pointermove",e=>{if(st&&Math.hypot(e.clientX-st.x,e.clientY-st.y)>8)stop()});
+  ["pointerup","pointercancel","pointerleave","wheel","dragstart"].forEach(n=>document.addEventListener(n,stop,{passive:true}));
+  document.addEventListener("scroll",stop,true);
+  document.addEventListener("touchstart",e=>{if(e.touches.length>1)stop()},{passive:true});
+  document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest(".esai"))e.preventDefault()});
 })();
 
 async function esPosSave(id,xy){
@@ -3097,11 +3131,10 @@ document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="escam"||t.id==="esgal"){esAddFiles(t.files);t.value="";return}
   if(t.id==="esfsel"){ES.floor=+t.value;ES.posMode=false;ES.posSel=null;ES.lan.pt=null;render()}
-  if(t.id==="eslpit"){ES.lan.key=t.value;const y=window.scrollY;render();window.scrollTo(0,y)}
   if(t.id==="eslit"){ES.L.key=t.value;render()}
   if(t.id==="pcfsel"){ES.pcf=+t.value;render()}
 });
-document.addEventListener("input",e=>{if(e.target&&e.target.id==="eslamb")ES.L.amb=e.target.value;if(e.target&&e.target.id==="eslpamb")ES.lan.amb=e.target.value});
+document.addEventListener("input",e=>{if(e.target&&e.target.id==="eslamb")ES.L.amb=e.target.value;if(e.target&&e.target.id==="eslpamb")ES.lan.amb=e.target.value;if(e.target&&e.target.id==="eslpbusca"){ES.lan.q=e.target.value;const l=document.getElementById("eslplist");if(l)l.innerHTML=esLanList(ES.floor)}});
 document.addEventListener("click",async e=>{
   const el=e.target.closest&&e.target.closest("[data-act]");if(!el)return;const a=el.dataset.act;
   if(a==="v3hide"){V3.hide=!V3.hide;render();return}
@@ -3113,13 +3146,13 @@ document.addEventListener("click",async e=>{
   if(a==="espm"){ES.posMode=!ES.posMode;ES.posSel=null;if(ES.posMode){const it=esItems(ES.floor).find(i=>!ES.pos.has(i.id));if(it)ES.posSel=it.id}render();return}
   if(a==="espsel"){ES.posSel=ES.posSel===el.dataset.id?null:el.dataset.id;const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(a==="espun"){const id=el.dataset.id;ES.posSel=null;await esPosSave(id,null);render();return}
-  if(a==="eslam"){ES.lan.on=!ES.lan.on;ES.lan.pt=null;ES.posMode=false;ES.posSel=null;render();return}
-  if(a==="eslpq"){ES.lan.qty=Math.max(1,Math.min(20,ES.lan.qty+(+el.dataset.d)));const y=window.scrollY;render();window.scrollTo(0,y);return}
-  if(a==="eslpno"){ES.lan.pt=null;ES.lan.key="";ES.lan.amb="";ES.lan.qty=1;const y=window.scrollY;render();window.scrollTo(0,y);return}
+  if(a==="eslpq"){ES.lan.qty=Math.max(1,Math.min(20,ES.lan.qty+(+el.dataset.d)));render();return}
+  if(a==="eslpno"){ES.lan.pt=null;ES.lan.key="";ES.lan.amb="";ES.lan.qty=1;ES.lan.q="";render();return}
+  if(a==="eslpick"){ES.lan.key=el.dataset.k;render();return}
+  if(a==="eslptroca"){ES.lan.key="";render();return}
   if(a==="eslpgo"){const L=ES.lan,f=ES.floor,R=esRows(),cur=R.find(r=>r.oc+"|"+r.n===L.key);if(!cur||!L.pt)return;
     if(cur.saldo-L.qty<0&&!confirm("O item "+cur.code+" tem saldo "+cur.saldo+" e você vai lançar "+L.qty+". Isso passa do contrato. Lançar mesmo assim?"))return;
-    try{const r=await srv("apiEsqLaunch",AUTH,{f,tid:cur.tids[0],amb:L.amb,qty:L.qty,x:L.pt[0],y:L.pt[1]});L.pt=null;L.amb="";L.qty=1;const y=window.scrollY;await esqLoad(true);toast("Lançada em "+esFN(f)+" e marcada na planta.");window.scrollTo(0,y)}catch(x){toast((x&&x.message)||"Erro ao lançar.")}return}
-  if(a==="esplt"&&role==="eng"&&ES.lan.on){const r=el.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));ES.lan.pt=[Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4];const sy=window.scrollY;render();window.scrollTo(0,sy);return}
+    try{await srv("apiEsqLaunch",AUTH,{f,tid:cur.tids[0],amb:L.amb,qty:L.qty,x:L.pt[0],y:L.pt[1]});L.pt=null;L.amb="";L.qty=1;L.q="";L.key="";await esqLoad(true);toast("Lançada em "+esFN(f)+" e marcada na planta.")}catch(x){toast((x&&x.message)||"Erro ao lançar.")}return}
   if(a==="esplt"){if(role!=="eng"||!ES.posMode||!ES.posSel)return;const r=el.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)),id=ES.posSel,xy=[Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4];
     const its=esItems(+el.dataset.f),nxt=its.find(i=>i.id!==id&&!ES.pos.has(i.id));ES.posSel=nxt?nxt.id:null;const sy=window.scrollY;ES.pos.set(id,xy);render();window.scrollTo(0,sy);esPosSave(id,xy);return}
   if(a==="eslf"){ES.L.f=+el.dataset.f;render();return}

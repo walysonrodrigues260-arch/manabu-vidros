@@ -1154,6 +1154,7 @@ body.nv-m nav#tabs button[aria-selected="true"] .tic{color:var(--accent)}
 body.nv-m nav#tabs .tbd{top:2px;right:calc(50% - 22px)}
 body.nv-m .selbar{bottom:calc(var(--nvh,76px) + 8px)}
 body.nv-m .toast{bottom:calc(var(--sbh,0px) + var(--nvh,76px) + 14px)}
+body.nv-m .esfloat{bottom:calc(var(--nvh,76px) + 12px);z-index:46}
 body.nv-m .vpill{bottom:calc(var(--nvh,76px) + 10px)}
 body.nv-m .mfbar{bottom:calc(var(--nvh,76px) + 4px)}
 #navsheet{position:fixed;inset:0;z-index:65}
@@ -2875,6 +2876,8 @@ function esModalHTML(){
     s+='<dl class="kv"><dt>Local</dt><dd>'+esc(M.amb||t.l)+'</dd><dt>Medida</dt><dd>'+t.w+' × '+t.h+' mm</dd></dl>';
     s+='<div class="hint" style="font-size:12.5px;line-height:1.5"><b>'+(t.i?'Contrato '+(t.oc||'FG2024-07-4570D')+' · item '+t.i:'Fora do contrato (quadro ARQ-009)')+'</b><br>'+(t.i?'Código: '+esc(t.n)+'<br>Local no contrato: '+esc(t.l)+'<br>':'')+'Descrição: '+esc(t.D||t.d)+(t.V?'<br>Vidro: '+esc(t.V):'')+(t.N?'<br>Linha/sistema: '+esc(t.N):'')+'</div>'}
   if(r)s+='<div class="muted" style="font-size:12px">Última atualização: '+fmtDT(r.at)+" por "+esc(r.by)+"</div>";
+  if(!isP&&role==="eng"&&esArea(M.f)){const x=/-x\d+$/.test(M.id),pl=ES.pos.has(M.id);
+    s+='<div style="border-top:1px solid var(--line);padding-top:10px"><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Corrigir lançamento</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="esmmove" data-id="'+M.id+'" style="min-height:44px">'+(pl?"Mudar de lugar na planta":"Marcar na planta")+'</button>'+(pl?'<button class="btn" data-act="esmunpos" data-id="'+M.id+'" style="min-height:44px">Tirar da planta</button>':"")+(x?'<button class="btn" data-act="esmdel" data-id="'+M.id+'" style="min-height:44px;color:#d64545;border-color:#d64545">Excluir esta esquadria</button>':"")+'</div>'+(x?'<div class="muted" style="font-size:12px;margin-top:6px">Excluir só funciona enquanto ela estiver pendente e sem fotos.</div>':'<div class="muted" style="font-size:12px;margin-top:6px">Esta esquadria é do projeto, não dá para excluir. Dá para mudar de lugar ou tirar da planta.</div>')+'</div>'}
   const ST_=isP?pfx().st:ES_ST,ord=isP?["OK","QUEB"]:ES_ORDER;
   if(!ed)s+='<div><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Situação</h3><div class="chips"><span class="chip st" aria-pressed="true" style="cursor:default">'+esIco(M.to||"PEND",22)+" "+(ST_[M.to]||ST_.PEND||{l:"—"}).l+"</span></div>"+(r&&r.obs?'<div class="muted" style="margin-top:6px;font-size:13px">'+esc(r.obs)+"</div>":"")+(!isP&&M.tip.m&&M.max?'<div class="muted" style="margin-top:4px;font-size:12px">Max-ar: '+(M.max==="1"?"instalada":"pendente")+"</div>":"")+"</div>";
   if(ed)s+='<div><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Novo status</h3><div class="chips">'+ord.map(x=>'<button class="chip st" data-act="esst" data-s="'+x+'" aria-pressed="'+(M.to===x)+'">'+esIco(x,22)+" "+ST_[x].l+"</button>").join("")+"</div></div>";
@@ -2887,8 +2890,6 @@ function esModalHTML(){
   }
   const ph=ES.photos.filter(p=>p.gid===M.id).slice().reverse();
   if(ph.length)s+='<div><h3 class="muted" style="font-size:12px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.06em">Fotografias</h3><div class="thumbs">'+ph.map(p=>'<div style="text-align:center"><img class="thumb" style="width:64px;height:64px" alt="Foto" src="'+(ES.th.get(p.id)||"")+'" data-act="esph" data-pid="'+p.id+'"><div class="muted" style="font-size:10px">'+fmtD(p.at)+"<br>"+esc((ST_[p.status]||{}).l||"")+"</div></div>").join("")+"</div></div>";
-  if(!isP&&role==="eng"&&esArea(M.f)){const x=/-x\d+$/.test(M.id),pl=ES.pos.has(M.id);
-    s+='<div style="border-top:1px solid var(--line);padding-top:10px"><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Corrigir lançamento</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="esmmove" data-id="'+M.id+'" style="min-height:44px">'+(pl?"Mudar de lugar na planta":"Marcar na planta")+'</button>'+(pl?'<button class="btn" data-act="esmunpos" data-id="'+M.id+'" style="min-height:44px">Tirar da planta</button>':"")+(x?'<button class="btn" data-act="esmdel" data-id="'+M.id+'" style="min-height:44px;color:#d64545;border-color:#d64545">Excluir esta esquadria</button>':"")+'</div>'+(x?'<div class="muted" style="font-size:12px;margin-top:6px">Excluir só funciona enquanto ela estiver pendente e sem fotos.</div>':'<div class="muted" style="font-size:12px;margin-top:6px">Esta esquadria é do projeto, não dá para excluir. Dá para mudar de lugar ou tirar da planta.</div>')+'</div>'}
   s+='<div class="err" id="eserr" role="alert"></div><div class="row">'+(ed?'<button class="btn primary" data-act="essave">Salvar</button>':"")+'<button class="btn" data-act="esclose">'+(ed?"Cancelar":"Fechar")+"</button></div>";
   return s+"</div>";
 }

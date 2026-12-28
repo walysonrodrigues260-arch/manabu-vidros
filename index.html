@@ -2638,8 +2638,8 @@ function esPlanArea(f,items){
   placed.forEach(i=>{const q=ES.pos.get(i.id),st=esSt(i.id),c=ES_ST[st].c,sel=pm&&ES.posSel===i.id;
     mk+='<button class="esmk'+(sel?" sel":"")+'" data-act="'+(pm?"espsel":"esopen")+'" data-id="'+i.id+'" style="left:'+(q[0]*100).toFixed(2)+'%;top:'+(q[1]*100).toFixed(2)+'%;--c:'+c+'" aria-label="'+esc(i.tip.n+", "+ES_ST[st].l)+'">'+esc(i.tip.n)+"</button>"});
   let s='<div class="panel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Planta · '+esFN(f)+'</h2><span class="row" style="gap:6px"><button class="btn" data-act="esaz" data-d="-1" aria-label="Afastar">−</button><button class="btn" data-act="esaz" data-d="1" aria-label="Aproximar">+</button>'+(eng?'<button class="btn'+(lm?" primary":"")+'" data-act="eslam">'+(lm?"Terminar lançamento":"Lançar na planta")+'</button><button class="btn'+(pm?" primary":"")+'" data-act="espm">'+(pm?"Terminar":"Posicionar")+"</button>":"")+'</span></div>';
-  s+='<div class="hint" style="margin-bottom:8px">'+(lm?"<b>Lançar na planta:</b> toque no lugar onde fica a esquadria nova, depois escolha o item do contrato logo abaixo da planta.":pm?"<b>1.</b> Escolha a esquadria na lista abaixo da planta. <b>2.</b> Toque na planta no lugar dela. Para mudar uma já posicionada, toque nela e depois no novo lugar.":"Toque numa esquadria para ver os dados"+(esUp()?" e registrar o andamento":" e as fotos")+". Role para os lados e use + e − para aproximar.")+' <b>'+placed.length+"</b> de "+items.length+" na planta.</div>";
-  s+='<div style="overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff"><div class="esai" data-act="esplt" data-f="'+f+'" style="position:relative;width:'+Math.round(z*100)+'%;'+(pm||lm?"cursor:crosshair;":"")+'"><img src="'+img+'" alt="Planta de '+esc(esFN(f))+'" draggable="false" style="display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none">'+mk+(lm&&ES.lan.pt?'<span class="esmk sel" style="left:'+(ES.lan.pt[0]*100).toFixed(2)+'%;top:'+(ES.lan.pt[1]*100).toFixed(2)+'%;--c:#1f9d55;pointer-events:none">novo</span>':"")+"</div></div>";
+  s+='<div class="hint" style="margin-bottom:8px">'+(lm?"<b>Lançar na planta:</b> toque no lugar onde fica a esquadria nova, depois escolha o item do contrato logo abaixo da planta.":pm?"<b>1.</b> Escolha a esquadria na lista abaixo da planta. <b>2.</b> Toque na planta no lugar dela. Para mudar uma já posicionada, toque nela e depois no novo lugar.":"Toque numa esquadria para ver os dados"+(esUp()?" e registrar o andamento":" e as fotos")+". Arraste a planta com o dedo ou o mouse; use + e − (ou pinça no celular, Ctrl + roda no computador) para aproximar.")+' <b>'+placed.length+"</b> de "+items.length+" na planta.</div>";
+  s+='<div class="espan" style="overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior:contain"><div class="esai" data-act="esplt" data-f="'+f+'" style="position:relative;width:'+Math.round(z*100)+'%;'+(pm||lm?"cursor:crosshair;":"")+'"><img src="'+img+'" alt="Planta de '+esc(esFN(f))+'" draggable="false" style="display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none">'+mk+(lm&&ES.lan.pt?'<span class="esmk sel" style="left:'+(ES.lan.pt[0]*100).toFixed(2)+'%;top:'+(ES.lan.pt[1]*100).toFixed(2)+'%;--c:#1f9d55;pointer-events:none">novo</span>':"")+"</div></div>";
   if(lm)s+=esLanForm(f);
   if(pm){
     s+='<div class="muted" style="font-size:12px;margin:10px 0 4px">'+(un.length?"Falta posicionar ("+un.length+"):":"Todas já estão na planta. Toque numa marcação para mudar de lugar.")+'</div><div class="chips">'+un.map(i=>'<button class="chip st" data-act="espsel" data-id="'+i.id+'" aria-pressed="'+(ES.posSel===i.id)+'">'+esc(i.tip.n)+(i.amb?" · "+esc(i.amb):"")+"</button>").join("")+"</div>";
@@ -2662,6 +2662,46 @@ function esLanForm(f){
   s+='<div class="row" style="margin-top:12px;gap:8px"><button class="btn primary" data-act="eslpgo" style="min-height:48px;flex:1"'+(cur?"":" disabled")+'>Lançar aqui</button><button class="btn" data-act="eslpno" style="min-height:48px">Cancelar</button></div></div>';
   return s;
 }
+/* ---- planta como mapa: arrastar com o mouse, pinça no celular, Ctrl+roda para aproximar ---- */
+function esZoomSet(z,cx,cy){
+  const w=document.querySelector(".espan"),im=document.querySelector(".esai");if(!w||!im)return;
+  z=Math.max(1,Math.min(6,Math.round(z*100)/100));
+  const old=ES.az[ES.floor]||1;if(z===old)return;
+  const r=w.getBoundingClientRect(),px=(cx==null?r.left+r.width/2:cx)-r.left,py=(cy==null?r.top+r.height/2:cy)-r.top;
+  const fx=(w.scrollLeft+px)/im.offsetWidth,fy=(w.scrollTop+py)/im.offsetHeight;
+  ES.az[ES.floor]=z;im.style.width=Math.round(z*100)+"%";
+  w.scrollLeft=fx*im.offsetWidth-px;w.scrollTop=fy*im.offsetHeight-py;
+}
+(function(){
+  let d=null,pin=null;
+  document.addEventListener("mousedown",e=>{
+    const w=e.target.closest&&e.target.closest(".espan");if(!w||e.button!==0)return;
+    d={w,x:e.clientX,y:e.clientY,sl:w.scrollLeft,st:w.scrollTop,moved:false};
+  });
+  document.addEventListener("mousemove",e=>{
+    if(!d)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(!d.moved&&Math.abs(dx)+Math.abs(dy)>5){d.moved=true;d.w.style.cursor="grabbing"}
+    if(d.moved){d.w.scrollLeft=d.sl-dx;d.w.scrollTop=d.st-dy;e.preventDefault()}
+  });
+  document.addEventListener("mouseup",()=>{if(!d)return;if(d.moved){window.__esDrag=Date.now();d.w.style.cursor="grab"}d=null});
+  document.addEventListener("click",e=>{if(window.__esDrag&&Date.now()-window.__esDrag<250&&e.target.closest&&e.target.closest(".espan")){e.stopPropagation();e.preventDefault()}},true);
+  document.addEventListener("dragstart",e=>{if(e.target.closest&&e.target.closest(".espan"))e.preventDefault()});
+  document.addEventListener("wheel",e=>{
+    const w=e.target.closest&&e.target.closest(".espan");if(!w||!(e.ctrlKey||e.metaKey))return;
+    e.preventDefault();esZoomSet((ES.az[ES.floor]||1)*(e.deltaY<0?1.15:1/1.15),e.clientX,e.clientY);
+  },{passive:false});
+  const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  document.addEventListener("touchstart",e=>{
+    const w=e.target.closest&&e.target.closest(".espan");
+    if(w&&e.touches.length===2){pin={z:ES.az[ES.floor]||1,d:dist(e.touches)};window.__esDrag=Date.now()}
+  },{passive:true});
+  document.addEventListener("touchmove",e=>{
+    if(!pin||e.touches.length!==2)return;e.preventDefault();window.__esDrag=Date.now();
+    esZoomSet(pin.z*dist(e.touches)/pin.d,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2);
+  },{passive:false});
+  document.addEventListener("touchend",e=>{if(e.touches.length<2)pin=null},{passive:true});
+})();
+
 async function esPosSave(id,xy){
   const old=ES.pos.get(id);
   xy?ES.pos.set(id,xy):ES.pos.delete(id);
@@ -3069,7 +3109,7 @@ document.addEventListener("click",async e=>{
   if(a==="v3fl"){V3.f=Math.max(5,Math.min(40,(V3.f||5)+(+el.dataset.d)));v3Sync();return}
   if(a==="essub"){ES.sub=el.dataset.s;render();window.scrollTo(0,0);return}
   if(a==="esitf"){ES.itF=el.dataset.f;render();return}
-  if(a==="esaz"){const f=ES.floor;ES.az[f]=Math.max(1,Math.min(4,(ES.az[f]||1)+(+el.dataset.d)*.5));const y=window.scrollY;render();window.scrollTo(0,y);return}
+  if(a==="esaz"){esZoomSet(((ES.az[ES.floor])||1)+(+el.dataset.d)*.5);return}
   if(a==="espm"){ES.posMode=!ES.posMode;ES.posSel=null;if(ES.posMode){const it=esItems(ES.floor).find(i=>!ES.pos.has(i.id));if(it)ES.posSel=it.id}render();return}
   if(a==="espsel"){ES.posSel=ES.posSel===el.dataset.id?null:el.dataset.id;const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(a==="espun"){const id=el.dataset.id;ES.posSel=null;await esPosSave(id,null);render();return}

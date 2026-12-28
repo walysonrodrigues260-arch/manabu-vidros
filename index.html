@@ -2502,7 +2502,7 @@ const PM_ST={OK:{l:"Sem problema",c:"#1f9d55"},QUEB:{l:"Com problema",c:"#d64545
 const PFX={PORC:{t:"Porcelanato da viga",sub:"Porcelanato da viga quebrado · controle separado, não mexe no status dos vidros",cnt:"Pavimentos com quebra",hint:"Toque no número do vidro que está com o porcelanato da viga quebrado (vermelho).",on:"porcelanato quebrado",st:PC_ST},PM:{t:"Passa-mão",sub:"Passa-mão · controle separado, visível só para o Engenheiro e o Estagiário",cnt:"Pavimentos com problema",hint:"Toque no número do vidro que está com problema no passa-mão (vermelho).",on:"passa-mão com problema",st:PM_ST}};
 const pfx=()=>PFX[ES.pfx||"PORC"];
 let ESQACC=null;
-const ES={pz:1,rows:new Map(),photos:[],loaded:false,loading:false,floor:1,th:new Map(),contr:null,showC:false,M:null,sub:"pav",extras:[],pos:new Map(),L:{f:44,key:"",amb:"",qty:1},az:{},posMode:false,posSel:null,itF:"all",lan:{pt:null,f:0,key:"",amb:"",qty:1,q:""}};
+const ES={pz:1,rows:new Map(),photos:[],loaded:false,loading:false,floor:1,th:new Map(),contr:null,showC:false,M:null,sub:"pav",extras:[],pos:new Map(),L:{f:44,key:"",amb:"",qty:1},az:{},posMode:false,posSel:null,itF:"all",lan:{pt:null,f:0,key:"",amb:"",qty:1,q:"",open:{}}};
 const esIco=(st,sz)=>{sz=sz||26;const c=(ES_ST[st]||PC_ST[st]||{c:"#8c97a4"}).c;
   const inner=st==="PEND"?'<path d="M8 12h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>':
   st==="CONTORNO"?'<rect x="7.5" y="7.5" width="9" height="9" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/>':
@@ -2657,8 +2657,23 @@ function esLanList(f){
   const here=new Set(esItems(f).map(i=>i.tid));
   const row=r=>'<button class="esli" data-act="eslpick" data-k="'+r.oc+"|"+r.n+'" style="display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px;min-height:46px;margin-bottom:6px"><span style="font-size:14px"><b>'+esc(r.code)+"</b> · "+esc(r.loc)+'</span><span style="font-size:12px;white-space:nowrap;color:'+(r.saldo>0?"#1f9d55":"#d64545")+'">saldo '+r.saldo+" de "+r.q+"</span></button>";
   if(q){const m=R.filter(r=>esLN(r.code+" "+r.loc).includes(q));return m.length?m.map(row).join(""):'<div class="muted" style="font-size:13px;padding:8px 2px">Nenhum item com "'+esc(L.q)+'".</div>'}
-  const h=R.filter(r=>r.tids.some(t=>here.has(t))),o=R.filter(r=>!h.includes(r));
-  return (h.length?'<div class="muted" style="font-size:12px;margin:2px 0 6px">Já previstos nesta área</div>'+h.map(row).join(""):"")+(o.length?'<div class="muted" style="font-size:12px;margin:10px 0 6px">Todos os itens do contrato</div>'+o.map(row).join(""):"");
+  const op=L.open||(L.open={});
+  const grp=(key,title,arr,def)=>{const o=key in op?op[key]:def;return '<div style="margin-bottom:8px"><button data-act="eslg" data-g="'+key+'" style="display:flex;justify-content:space-between;align-items:center;width:100%;border:0;border-radius:10px;background:#eef3f9;color:#0b3a66;padding:11px 12px;min-height:44px;font-size:14px;font-weight:700;text-align:left"><span>'+esc(title)+' <span style="font-weight:500;opacity:.7">· '+arr.length+(arr.length===1?" item":" itens")+'</span></span><span style="font-size:16px">'+(o?"▾":"▸")+'</span></button>'+(o?'<div style="margin-top:6px">'+arr.map(row).join("")+"</div>":"")+"</div>"};
+  const used=r=>Object.keys(r.where||{}).map(Number);
+  let out="";const seen=new Set();
+  const cur=R.filter(r=>r.tids.some(t=>here.has(t)));
+  if(cur.length){out+=grp("cur","Esta área · "+esFN(f),cur,true);}
+  // demais pavimentos: junta pavimentos consecutivos com os mesmos itens
+  const key=r=>r.oc+"|"+r.n,by={};
+  ES_FO.forEach(p=>{if(p===f)return;const it=R.filter(r=>used(r).includes(p));if(it.length)by[p]=it});
+  const gs=[];let prev=null;
+  ES_FO.forEach(p=>{if(!by[p])return;const sig=by[p].map(key).sort().join(",");
+    if(prev&&prev.sig===sig&&!esArea(p)&&!esArea(prev.p[prev.p.length-1])&&prev.last===ES_FO[ES_FO.indexOf(p)-1])prev.p.push(p),prev.last=p;
+    else{prev={sig,p:[p],last:p,it:by[p]};gs.push(prev)}});
+  gs.forEach(g=>{const p=g.p,t=p.length>1?(p[0]+"º ao "+p[p.length-1]+"º pavimento"):esFN(p[0]);out+=grp("g"+p[0]+"-"+p[p.length-1],t,g.it,false)});
+  const sem=R.filter(r=>!used(r).length&&!cur.includes(r));
+  if(sem.length)out+=grp("sem","Sem pavimento definido",sem,false);
+  return out||'<div class="muted" style="font-size:13px">Sem itens no contrato.</div>';
 }
 function esLanForm(f){
   const L=ES.lan;
@@ -2723,7 +2738,7 @@ function esZoomSet(z,cx,cy){
     t=setTimeout(()=>{
       if(!st)return;const r=st.im.getBoundingClientRect(),x=Math.max(0,Math.min(1,(st.x-r.left)/r.width)),y=Math.max(0,Math.min(1,(st.y-r.top)/r.height));
       window.__esDrag=Date.now()+700;
-      ES.lan.pt=[Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4];ES.lan.f=ES.floor;ES.lan.key="";ES.lan.q="";st=null;t=null;
+      ES.lan.pt=[Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4];ES.lan.f=ES.floor;ES.lan.key="";ES.lan.q="";ES.lan.open={};st=null;t=null;
       if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}
       render();
       const mk=document.querySelector(".esmk.sel[style*='#1f9d55']");if(mk){const b=mk.getBoundingClientRect();if(b.bottom>innerHeight*0.36)window.scrollBy({top:b.bottom-innerHeight*0.3,behavior:"smooth"})}
@@ -3148,6 +3163,7 @@ document.addEventListener("click",async e=>{
   if(a==="espun"){const id=el.dataset.id;ES.posSel=null;await esPosSave(id,null);render();return}
   if(a==="eslpq"){ES.lan.qty=Math.max(1,Math.min(20,ES.lan.qty+(+el.dataset.d)));render();return}
   if(a==="eslpno"){ES.lan.pt=null;ES.lan.key="";ES.lan.amb="";ES.lan.qty=1;ES.lan.q="";render();return}
+  if(a==="eslg"){const g=el.dataset.g,o=ES.lan.open||(ES.lan.open={}),d=g==="cur";o[g]=!(g in o?o[g]:d);const l=document.getElementById("eslplist");if(l)l.innerHTML=esLanList(ES.floor);return}
   if(a==="eslpick"){ES.lan.key=el.dataset.k;render();return}
   if(a==="eslptroca"){ES.lan.key="";render();return}
   if(a==="eslpgo"){const L=ES.lan,f=ES.floor,R=esRows(),cur=R.find(r=>r.oc+"|"+r.n===L.key);if(!cur||!L.pt)return;

@@ -1154,6 +1154,13 @@ body.nv-m nav#tabs button[aria-selected="true"] .tic{color:var(--accent)}
 body.nv-m nav#tabs .tbd{top:2px;right:calc(50% - 22px)}
 body.nv-m .selbar{bottom:calc(var(--nvh,76px) + 8px)}
 body.nv-m .toast{bottom:calc(var(--sbh,0px) + var(--nvh,76px) + 14px)}
+/* pele de vidro: traçado e portas */
+.esdr{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:#fff;border:2.5px solid var(--c,#1f9d55);display:flex;align-items:center;justify-content:center;padding:0;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.esdr svg{width:16px;height:16px;stroke:var(--c,#1f9d55);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.esdr.ed{border-color:#e8590c}.esdr.ed svg{stroke:#e8590c}
+.esvx{position:absolute;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid #e8590c;pointer-events:none;z-index:2}
+.esvx.last{background:#e8590c}
+.lnedit .esmk{pointer-events:none;opacity:.45}
 body.nv-m .esfloat{bottom:calc(var(--nvh,76px) + 12px);z-index:46}
 body.nv-m .vpill{bottom:calc(var(--nvh,76px) + 10px)}
 body.nv-m .mfbar{bottom:calc(var(--nvh,76px) + 4px)}
@@ -2503,7 +2510,7 @@ const PM_ST={OK:{l:"Sem problema",c:"#1f9d55"},QUEB:{l:"Com problema",c:"#d64545
 const PFX={PORC:{t:"Porcelanato da viga",sub:"Porcelanato da viga quebrado · controle separado, não mexe no status dos vidros",cnt:"Pavimentos com quebra",hint:"Toque no número do vidro que está com o porcelanato da viga quebrado (vermelho).",on:"porcelanato quebrado",st:PC_ST},PM:{t:"Passa-mão",sub:"Passa-mão · controle separado, visível só para o Engenheiro e o Estagiário",cnt:"Pavimentos com problema",hint:"Toque no número do vidro que está com problema no passa-mão (vermelho).",on:"passa-mão com problema",st:PM_ST}};
 const pfx=()=>PFX[ES.pfx||"PORC"];
 let ESQACC=null;
-const ES={pz:1,rows:new Map(),photos:[],loaded:false,loading:false,floor:1,th:new Map(),contr:null,showC:false,M:null,sub:"pav",extras:[],pos:new Map(),L:{f:44,key:"",amb:"",qty:1},az:{},posMode:false,posSel:null,itF:"all",lan:{pt:null,f:0,key:"",amb:"",qty:1,q:"",open:{}}};
+const ES={pz:1,rows:new Map(),photos:[],loaded:false,loading:false,floor:1,th:new Map(),contr:null,showC:false,M:null,sub:"pav",extras:[],pos:new Map(),lines:new Map(),ln:null,L:{f:44,key:"",amb:"",qty:1},az:{},posMode:false,posSel:null,itF:"all",lan:{pt:null,f:0,key:"",amb:"",qty:1,q:"",open:{}}};
 const esIco=(st,sz)=>{sz=sz||26;const c=(ES_ST[st]||PC_ST[st]||{c:"#8c97a4"}).c;
   const inner=st==="PEND"?'<path d="M8 12h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>':
   st==="CONTORNO"?'<rect x="7.5" y="7.5" width="9" height="9" rx="1.5" fill="none" stroke="#fff" stroke-width="2"/>':
@@ -2533,7 +2540,7 @@ const esSt=id=>{const r=esRow(id);return r&&ES_ST[r.status]?r.status:"PEND"};
 const esItems=f=>(ESQ_DATA.F[f]||[]).map(x=>({id:esId(f,x[0]),pid:x[0],tip:ESQ_DATA.T[x[1]],tid:x[1],amb:x[2],f}));
 async function esqLoad(force){
   if(ES.loading||(ES.loaded&&!force)||!AUTH||!(AUTH.tok||AUTH.view))return;ES.loading=true;
-  try{const r=await srv("apiEsqState",AUTH);ES.rows=new Map(r.rows.map(x=>[x.id,x]));ES.photos=r.photos;ES.extras=r.extras||[];ES.pos=new Map((r.pos||[]).map(x=>[x.id,[x.x,x.y]]));esMerge();ES.loaded=true}
+  try{const r=await srv("apiEsqState",AUTH);ES.rows=new Map(r.rows.map(x=>[x.id,x]));ES.photos=r.photos;ES.extras=r.extras||[];ES.pos=new Map((r.pos||[]).map(x=>[x.id,[x.x,x.y]]));ES.lines=new Map((r.lines||[]).map(x=>[x.id,{p:x.p||[],d:x.d||[]}]));esMerge();ES.loaded=true}
   catch(e){toast((e&&e.message)||"Erro ao carregar.")}
   finally{ES.loading=false;render()}
 }
@@ -2635,15 +2642,16 @@ function vEsqPav(){
 function esPlanArea(f,items){
   const img=ESQ_AREA_IMG[f],eng=esUp();
   if(!img)return '<div class="panel"><h2 style="margin:0 0 4px">Itens da área comum</h2><div class="hint">Esta área não tem planta (é fachada). Use os cartões abaixo e o "Marcar em lote".</div></div>';
-  const z=ES.az[f]||1,lm=!!(eng&&ES.lan.pt&&ES.lan.f===f),pm=eng&&ES.posMode,placed=items.filter(i=>ES.pos.has(i.id)),un=items.filter(i=>!ES.pos.has(i.id));
+  const z=ES.az[f]||1,lm=!!(eng&&ES.lan.pt&&ES.lan.f===f),pm=eng&&ES.posMode,ln=!!(ES.ln&&ES.ln.f===f),hasP=i=>ES.pos.has(i.id)||ES.lines.has(i.id)||(ln&&ES.ln.id===i.id&&ES.ln.p.length>1),placed=items.filter(hasP),un=items.filter(i=>!hasP(i));
   if(pm&&ES.posSel&&!items.some(i=>i.id===ES.posSel))ES.posSel=null;
   let mk="";
-  placed.forEach(i=>{const q=ES.pos.get(i.id),st=esSt(i.id),c=ES_ST[st].c,sel=pm&&ES.posSel===i.id;
+  placed.forEach(i=>{const q=ES.pos.get(i.id)||esLnMid((esLnOf(i.id)||{}).p),st=esSt(i.id),c=ES_ST[st].c,sel=pm&&ES.posSel===i.id;
     mk+='<button class="esmk'+(sel?" sel":"")+'" data-act="'+(pm?"espsel":"esopen")+'" data-id="'+i.id+'" style="left:'+(q[0]*100).toFixed(2)+'%;top:'+(q[1]*100).toFixed(2)+'%;--c:'+c+'" aria-label="'+esc(i.tip.n+", "+ES_ST[st].l)+'">'+esc(i.tip.n)+"</button>"});
-  let s='<div class="panel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Planta · '+esFN(f)+'</h2><span class="row" style="gap:6px"><button class="btn" data-act="esaz" data-d="-1" aria-label="Afastar">−</button><button class="btn" data-act="esaz" data-d="1" aria-label="Aproximar">+</button>'+(eng?'<button class="btn'+(pm?" primary":"")+'" data-act="espm">'+(pm?"Terminar":"Posicionar")+"</button>":"")+'</span></div>';
-  if(eng&&!pm)s+='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;padding:8px 12px;border-radius:10px;background:#e8f1fb;color:#0b3a66;font-size:13px;font-weight:600"><span style="font-size:20px;line-height:1">＋</span><span>Para lançar uma esquadria nova: <u>segure o dedo (ou o clique) na planta</u>, no lugar dela.</span></div>';
-  s+='<div class="hint" style="margin-bottom:8px">'+(pm?"<b>1.</b> Escolha a esquadria na lista abaixo da planta. <b>2.</b> Toque na planta no lugar dela. Para mudar uma já posicionada, toque nela e depois no novo lugar.":"Toque numa esquadria para ver os dados"+(esUp()?" e registrar o andamento":" e as fotos")+". Arraste a planta com o dedo ou o mouse; use + e − (ou pinça no celular, Ctrl + roda no computador) para aproximar.")+' <b>'+placed.length+"</b> de "+items.length+" na planta.</div>";
-  s+='<div class="espan" style="overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior:contain"><div class="esai" data-act="esplt" data-f="'+f+'" style="position:relative;width:'+Math.round(z*100)+'%;'+(pm?"cursor:crosshair;":"")+'"><img src="'+img+'" alt="Planta de '+esc(esFN(f))+'" draggable="false" style="display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none">'+mk+(lm&&ES.lan.pt?'<span class="esmk sel" style="left:'+(ES.lan.pt[0]*100).toFixed(2)+'%;top:'+(ES.lan.pt[1]*100).toFixed(2)+'%;--c:#1f9d55;pointer-events:none">novo</span>':"")+"</div></div>";
+  let s='<div class="panel"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Planta · '+esFN(f)+'</h2><span class="row" style="gap:6px"><button class="btn" data-act="esaz" data-d="-1" aria-label="Afastar">−</button><button class="btn" data-act="esaz" data-d="1" aria-label="Aproximar">+</button>'+(eng&&!ln?'<button class="btn'+(pm?" primary":"")+'" data-act="espm">'+(pm?"Terminar":"Posicionar")+"</button>":"")+'</span></div>';
+  if(ln)s+=esLnBar();
+  if(eng&&!pm&&!ln)s+='<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;padding:8px 12px;border-radius:10px;background:#e8f1fb;color:#0b3a66;font-size:13px;font-weight:600"><span style="font-size:20px;line-height:1">＋</span><span>Para lançar uma esquadria nova: <u>segure o dedo (ou o clique) na planta</u>, no lugar dela. Pele de vidro (PV): toque nela e escolha <u>Traçar pele de vidro</u>.</span></div>';
+  if(!ln)s+='<div class="hint" style="margin-bottom:8px">'+(pm?"<b>1.</b> Escolha a esquadria na lista abaixo da planta. <b>2.</b> Toque na planta no lugar dela. Para mudar uma já posicionada, toque nela e depois no novo lugar.":"Toque numa esquadria para ver os dados"+(esUp()?" e registrar o andamento":" e as fotos")+". Arraste a planta com o dedo ou o mouse; use + e − (ou pinça no celular, Ctrl + roda no computador) para aproximar.")+' <b>'+placed.length+"</b> de "+items.length+" na planta.</div>";
+  s+='<div class="espan" style="overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:pan-x pan-y;cursor:grab;overscroll-behavior:contain"><div class="esai'+(ln?" lnedit":"")+'" data-act="esplt" data-f="'+f+'" style="position:relative;width:'+Math.round(z*100)+'%;'+(pm||(ln&&ES.ln.tool!=="free")?"cursor:crosshair;":"")+(ln&&ES.ln.tool==="free"?"cursor:crosshair;touch-action:none;":"")+'"><img src="'+img+'" alt="Planta de '+esc(esFN(f))+'" draggable="false" style="display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none">'+esLnSvg(items)+esLnEls(items,f)+mk+(lm&&ES.lan.pt?'<span class="esmk sel" style="left:'+(ES.lan.pt[0]*100).toFixed(2)+'%;top:'+(ES.lan.pt[1]*100).toFixed(2)+'%;--c:#1f9d55;pointer-events:none">novo</span>':"")+"</div></div>";
   if(lm)s+=esLanForm(f);
   if(pm){
     s+='<div class="muted" style="font-size:12px;margin:10px 0 4px">'+(un.length?"Falta posicionar ("+un.length+"):":"Todas já estão na planta. Toque numa marcação para mudar de lugar.")+'</div><div class="chips">'+un.map(i=>'<button class="chip st" data-act="espsel" data-id="'+i.id+'" aria-pressed="'+(ES.posSel===i.id)+'">'+esc(i.tip.n)+(i.amb?" · "+esc(i.amb):"")+"</button>").join("")+"</div>";
@@ -2652,6 +2660,104 @@ function esPlanArea(f,items){
   }
   return s+"</div>";
 }
+/* ---- pele de vidro: traçar o perímetro na planta e marcar as portas ---- */
+const esLnOf=id=>(ES.ln&&ES.ln.id===id)?ES.ln:ES.lines.get(id);
+const ES_DOOR='<svg viewBox="0 0 24 24"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M4 21h16M14.5 12.5h.01"/></svg>';
+function esLnMid(p){
+  if(!p||!p.length)return null;if(p.length===1)return p[0];
+  let T=0;for(let i=1;i<p.length;i++)T+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
+  let a=0;const h=T/2;
+  for(let i=1;i<p.length;i++){const sg=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(a+sg>=h){const t=(h-a)/(sg||1);return [p[i-1][0]+(p[i][0]-p[i-1][0])*t,p[i-1][1]+(p[i][1]-p[i-1][1])*t]}a+=sg}
+  return p[p.length-1];
+}
+function esSnap(p,x,y,W,H){
+  let best=null;
+  for(let i=1;i<p.length;i++){
+    const ax=p[i-1][0]*W,ay=p[i-1][1]*H,bx=p[i][0]*W,by=p[i][1]*H,px=x*W,py=y*H,dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
+    let t=l2?((px-ax)*dx+(py-ay)*dy)/l2:0;t=Math.max(0,Math.min(1,t));
+    const qx=ax+dx*t,qy=ay+dy*t,d=Math.hypot(px-qx,py-qy);
+    if(!best||d<best.d)best={d,pt:[Math.round(qx/W*1e4)/1e4,Math.round(qy/H*1e4)/1e4]};
+  }
+  return best;
+}
+function esRdp(a,eps){
+  if(a.length<3)return a;
+  const p=a[0],q=a[a.length-1],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;let m=0,k=0;
+  for(let i=1;i<a.length-1;i++){const d=Math.abs(dy*a[i][0]-dx*a[i][1]+q[0]*p[1]-q[1]*p[0])/l;if(d>m){m=d;k=i}}
+  return m>eps?esRdp(a.slice(0,k+1),eps).slice(0,-1).concat(esRdp(a.slice(k),eps)):[p,q];
+}
+function esLnSvg(items){
+  let g="";
+  items.forEach(i=>{const L=esLnOf(i.id);if(!L||L.p.length<2)return;
+    const c=ES_ST[esSt(i.id)].c,pts=L.p.map(q=>(q[0]*100).toFixed(3)+","+(q[1]*100).toFixed(3)).join(" ");
+    g+='<polyline points="'+pts+'" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".9"/><polyline points="'+pts+'" fill="none" stroke="'+(ES.ln&&ES.ln.id===i.id?"#e8590c":c)+'" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity=".92"/>'});
+  return '<svg id="eslnsvg" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible">'+g+"</svg>";
+}
+function esLnEls(items,f){
+  let h="";
+  items.forEach(i=>{const L=esLnOf(i.id);if(!L)return;const ed=!!(ES.ln&&ES.ln.id===i.id),c=ES_ST[esSt(i.id)].c;
+    (L.d||[]).forEach((q,k)=>{h+='<span class="esdr'+(ed?" ed":"")+'" data-act="'+(ed?"esldoor":"esopen")+'" data-id="'+i.id+'" data-k="'+k+'" style="left:'+(q[0]*100).toFixed(2)+'%;top:'+(q[1]*100).toFixed(2)+'%;--c:'+c+'">'+ES_DOOR+"</span>"})});
+  if(ES.ln&&ES.ln.f===f)ES.ln.p.forEach((q,k)=>{h+='<span class="esvx'+(k===ES.ln.p.length-1?" last":"")+'" style="left:'+(q[0]*100).toFixed(2)+'%;top:'+(q[1]*100).toFixed(2)+'%"></span>'});
+  return h;
+}
+function esLnBar(){
+  const L=ES.ln,T=(k,t)=>'<button class="btn'+(L.tool===k?" primary":"")+'" data-act="esltool" data-t="'+k+'" style="min-height:44px;flex:1;min-width:110px">'+t+"</button>";
+  const hint=L.tool==="draw"?"Toque em cada canto do perímetro, em ordem. Arraste para mover a planta. Use <b>Fechar</b> para voltar ao primeiro ponto."
+    :L.tool==="free"?"Arraste o dedo (ou o mouse) contornando o perímetro. Aqui a planta fica parada: use + e − para aproximar, ou volte para Ponto a ponto para mover."
+    :"Toque na linha onde fica cada porta. Toque numa porta para tirar.";
+  return '<div style="background:#fff3e0;color:#5a3200;border:1px solid #f0b36a;border-radius:10px;padding:10px;margin-bottom:8px"><div style="font-size:14px;margin-bottom:8px"><b>Pele de vidro:</b> '+esc(L.name)+' <span style="opacity:.75">· '+L.p.length+" pontos · "+L.d.length+(L.d.length===1?" porta":" portas")+'</span></div><div class="row" style="gap:6px;flex-wrap:wrap">'+T("draw","Ponto a ponto")+T("free","À mão livre")+T("door","🚪 Portas")+'</div><div style="font-size:13px;margin:8px 0">'+hint+'</div><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-act="esldesf" style="min-height:44px">↶ Desfazer</button><button class="btn" data-act="eslfech" style="min-height:44px">Fechar</button><button class="btn" data-act="eslclr" style="min-height:44px">Limpar</button><button class="btn primary" data-act="eslsave" style="min-height:44px;margin-left:auto">Salvar</button><button class="btn" data-act="eslcanc" style="min-height:44px">Cancelar</button></div></div>';
+}
+function esLnTap(e,el){
+  const L=ES.ln,r=el.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)),R4=v=>Math.round(v*1e4)/1e4;
+  if(L.tool==="draw"){(L.h||(L.h=[])).push(L.p.length);L.p.push([R4(x),R4(y)]);L.dirty=true;render();return}
+  if(L.tool==="door"){
+    if(L.p.length<2){toast("Trace a pele de vidro primeiro.");return}
+    const near=L.d.findIndex(q=>Math.hypot((q[0]-x)*r.width,(q[1]-y)*r.height)<22);
+    if(near>=0){L.d.splice(near,1);L.dirty=true;render();return}
+    const b=esSnap(L.p,x,y,r.width,r.height);
+    if(!b||b.d>90){toast("Toque mais perto da linha.");return}
+    L.d.push(b.pt);L.dirty=true;render();
+  }
+}
+async function esLnSave(){
+  const L=ES.ln;if(!L)return;
+  if(L.p.length<2){
+    if(!ES.lines.has(L.id)){toast("Marque pelo menos 2 pontos.");return}
+    if(!confirm("Apagar o traçado desta pele de vidro?"))return;
+  }
+  const had=ES.lines.get(L.id),del=L.p.length<2;
+  try{
+    await srv("apiEsqLine",AUTH,{id:L.id,pts:del?[]:L.p,doors:del?[]:L.d});
+    if(del)ES.lines.delete(L.id);else ES.lines.set(L.id,{p:L.p.map(q=>q.slice()),d:L.d.map(q=>q.slice())});
+    ES.ln=null;render();toast(del?"Traçado apagado.":"Pele de vidro salva.");
+  }catch(x){toast((x&&x.message)||"Não salvou o traçado.")}
+}
+/* desenhar à mão livre: arrasta contornando o perímetro */
+(function(){
+  let cur=null;
+  document.addEventListener("pointerdown",e=>{
+    const L=ES.ln;if(!L||L.tool!=="free"||e.button>0||!e.isPrimary)return;
+    const im=e.target.closest&&e.target.closest(".esai");if(!im)return;
+    const r=im.getBoundingClientRect();
+    cur={im,W:r.width,H:r.height,pts:[[e.clientX-r.left,e.clientY-r.top]]};
+    const sv=document.createElementNS("http://www.w3.org/2000/svg","svg");sv.id="eslive";sv.setAttribute("style","position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible");
+    sv.innerHTML='<polyline fill="none" stroke="#e8590c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';im.appendChild(sv);
+    cur.pl=sv.firstChild;e.preventDefault();
+  });
+  document.addEventListener("pointermove",e=>{
+    if(!cur)return;const r=cur.im.getBoundingClientRect(),q=[e.clientX-r.left,e.clientY-r.top],l=cur.pts[cur.pts.length-1];
+    if(Math.hypot(q[0]-l[0],q[1]-l[1])<6)return;cur.pts.push(q);
+    cur.pl.setAttribute("points",cur.pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" "));e.preventDefault();
+  });
+  const end=()=>{
+    if(!cur)return;const c=cur;cur=null;const sv=document.getElementById("eslive");if(sv)sv.remove();window.__esDrag=Date.now();
+    if(c.pts.length<2||!ES.ln)return;
+    const s=esRdp(c.pts,3).map(q=>[Math.round(q[0]/c.W*1e4)/1e4,Math.round(q[1]/c.H*1e4)/1e4]);
+    (ES.ln.h||(ES.ln.h=[])).push(ES.ln.p.length);ES.ln.p=ES.ln.p.concat(s);ES.ln.dirty=true;render();
+  };
+  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+})();
+
 const esLN=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 function esLanList(f){
   const L=ES.lan,R=esRows().filter(r=>r.tids.length),q=esLN(L.q).trim();
@@ -2700,7 +2806,7 @@ function esZoomSet(z,cx,cy){
 (function(){
   let d=null,pin=null;
   document.addEventListener("mousedown",e=>{
-    const w=e.target.closest&&e.target.closest(".espan");if(!w||e.button!==0)return;
+    const w=e.target.closest&&e.target.closest(".espan");if(!w||e.button!==0||(ES.ln&&ES.ln.tool==="free"))return;
     d={w,x:e.clientX,y:e.clientY,sl:w.scrollLeft,st:w.scrollTop,moved:false};
   });
   document.addEventListener("mousemove",e=>{
@@ -2733,7 +2839,7 @@ function esZoomSet(z,cx,cy){
   const stop=()=>{if(t){clearTimeout(t);t=null}st=null};
   document.addEventListener("pointerdown",e=>{
     const im=e.target.closest&&e.target.closest(".esai");
-    if(!im||!esUp()||ES.posMode||e.button>0||(e.target.closest&&e.target.closest(".esmk")))return;
+    if(!im||!esUp()||ES.posMode||ES.ln||e.button>0||(e.target.closest&&e.target.closest(".esmk")))return;
     if(!e.isPrimary){stop();return}
     st={x:e.clientX,y:e.clientY,im};
     t=setTimeout(()=>{
@@ -2877,7 +2983,7 @@ function esModalHTML(){
     s+='<div class="hint" style="font-size:12.5px;line-height:1.5"><b>'+(t.i?'Contrato '+(t.oc||'FG2024-07-4570D')+' · item '+t.i:'Fora do contrato (quadro ARQ-009)')+'</b><br>'+(t.i?'Código: '+esc(t.n)+'<br>Local no contrato: '+esc(t.l)+'<br>':'')+'Descrição: '+esc(t.D||t.d)+(t.V?'<br>Vidro: '+esc(t.V):'')+(t.N?'<br>Linha/sistema: '+esc(t.N):'')+'</div>'}
   if(r)s+='<div class="muted" style="font-size:12px">Última atualização: '+fmtDT(r.at)+" por "+esc(r.by)+"</div>";
   if(!isP&&esUp()&&esArea(M.f)){const x=/-x\d+$/.test(M.id),pl=ES.pos.has(M.id);
-    s+='<div style="border-top:1px solid var(--line);padding-top:10px"><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Corrigir lançamento</h3><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="esmmove" data-id="'+M.id+'" style="min-height:44px">'+(pl?"Mudar de lugar na planta":"Marcar na planta")+'</button>'+(pl?'<button class="btn" data-act="esmunpos" data-id="'+M.id+'" style="min-height:44px">Tirar da planta</button>':"")+(x?'<button class="btn" data-act="esmdel" data-id="'+M.id+'" style="min-height:44px;color:#d64545;border-color:#d64545">Excluir esta esquadria</button>':"")+'</div>'+(x?'<div class="muted" style="font-size:12px;margin-top:6px">Excluir só funciona enquanto ela estiver pendente e sem fotos.</div>':'<div class="muted" style="font-size:12px;margin-top:6px">Esta esquadria é do projeto, não dá para excluir. Dá para mudar de lugar ou tirar da planta.</div>')+'</div>'}
+    s+='<div style="border-top:1px solid var(--line);padding-top:10px"><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Corrigir lançamento</h3><div class="row" style="gap:8px;flex-wrap:wrap">'+(/^PV/i.test(String((M.tip&&M.tip.n)||""))?'<button class="btn primary" data-act="esmln" data-id="'+M.id+'" style="min-height:44px">'+(ES.lines.has(M.id)?"Editar traçado da pele de vidro":"Traçar pele de vidro")+"</button>":"")+'<button class="btn" data-act="esmmove" data-id="'+M.id+'" style="min-height:44px">'+(pl?"Mudar de lugar na planta":"Marcar na planta")+'</button>'+(pl?'<button class="btn" data-act="esmunpos" data-id="'+M.id+'" style="min-height:44px">Tirar da planta</button>':"")+(x?'<button class="btn" data-act="esmdel" data-id="'+M.id+'" style="min-height:44px;color:#d64545;border-color:#d64545">Excluir esta esquadria</button>':"")+'</div>'+(x?'<div class="muted" style="font-size:12px;margin-top:6px">Excluir só funciona enquanto ela estiver pendente e sem fotos.</div>':'<div class="muted" style="font-size:12px;margin-top:6px">Esta esquadria é do projeto, não dá para excluir. Dá para mudar de lugar ou tirar da planta.</div>')+'</div>'}
   const ST_=isP?pfx().st:ES_ST,ord=isP?["OK","QUEB"]:ES_ORDER;
   if(!ed)s+='<div><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Situação</h3><div class="chips"><span class="chip st" aria-pressed="true" style="cursor:default">'+esIco(M.to||"PEND",22)+" "+(ST_[M.to]||ST_.PEND||{l:"—"}).l+"</span></div>"+(r&&r.obs?'<div class="muted" style="margin-top:6px;font-size:13px">'+esc(r.obs)+"</div>":"")+(!isP&&M.tip.m&&M.max?'<div class="muted" style="margin-top:4px;font-size:12px">Max-ar: '+(M.max==="1"?"instalada":"pendente")+"</div>":"")+"</div>";
   if(ed)s+='<div><h3 class="muted" style="font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.06em">Novo status</h3><div class="chips">'+ord.map(x=>'<button class="chip st" data-act="esst" data-s="'+x+'" aria-pressed="'+(M.to===x)+'">'+esIco(x,22)+" "+ST_[x].l+"</button>").join("")+"</div></div>";
@@ -3148,7 +3254,7 @@ async function esAddFiles(files){
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="escam"||t.id==="esgal"){esAddFiles(t.files);t.value="";return}
-  if(t.id==="esfsel"){ES.floor=+t.value;ES.posMode=false;ES.posSel=null;ES.lan.pt=null;render()}
+  if(t.id==="esfsel"){ES.floor=+t.value;ES.posMode=false;ES.posSel=null;ES.lan.pt=null;ES.ln=null;render()}
   if(t.id==="eslit"){ES.L.key=t.value;render()}
   if(t.id==="pcfsel"){ES.pcf=+t.value;render()}
 });
@@ -3172,6 +3278,15 @@ document.addEventListener("click",async e=>{
   if(a==="eslpgo"){const L=ES.lan,f=ES.floor,R=esRows(),cur=R.find(r=>r.oc+"|"+r.n===L.key);if(!cur||!L.pt)return;
     if(cur.saldo-L.qty<0&&!confirm("O item "+cur.code+" tem saldo "+cur.saldo+" e você vai lançar "+L.qty+". Isso passa do contrato. Lançar mesmo assim?"))return;
     try{await srv("apiEsqLaunch",AUTH,{f,tid:cur.tids[0],amb:L.amb,qty:L.qty,x:L.pt[0],y:L.pt[1]});L.pt=null;L.amb="";L.qty=1;L.q="";L.key="";await esqLoad(true);toast("Lançada em "+esFN(f)+" e marcada na planta.")}catch(x){toast((x&&x.message)||"Erro ao lançar.")}return}
+  if(a==="esplt"&&ES.ln&&ES.ln.f===ES.floor){esLnTap(e,el);return}
+  if(a==="esltool"){ES.ln.tool=el.dataset.t;render();return}
+  if(a==="esldoor"){if(ES.ln&&ES.ln.tool==="door"){ES.ln.d.splice(+el.dataset.k,1);ES.ln.dirty=true;render()}return}
+  if(a==="esldesf"){const L=ES.ln;if(L.tool==="door"&&L.d.length)L.d.pop();else if(L.h&&L.h.length)L.p.length=L.h.pop();else L.p.pop();L.dirty=true;render();return}
+  if(a==="eslfech"){const L=ES.ln;if(L.p.length>=3&&(L.p[0][0]!==L.p[L.p.length-1][0]||L.p[0][1]!==L.p[L.p.length-1][1])){L.p.push(L.p[0].slice());L.dirty=true;render()}return}
+  if(a==="eslclr"){const L=ES.ln;if(!L.p.length&&!L.d.length)return;if(!confirm("Limpar o traçado e as portas desta pele de vidro?"))return;L.p=[];L.d=[];L.h=[];L.dirty=true;render();return}
+  if(a==="eslsave"){await esLnSave();return}
+  if(a==="eslcanc"){if(ES.ln&&ES.ln.dirty&&!confirm("Sair sem salvar o traçado?"))return;ES.ln=null;render();return}
+  if(a==="esmln"){const id=el.dataset.id,m=/^E(\d+)-/.exec(id),f=+m[1],it=esItems(f).find(i=>i.id===id),o=ES.lines.get(id);esClose();ES.sub="pav";ES.floor=f;ES.posMode=false;ES.posSel=null;ES.lan.pt=null;ES.ln=null;ES.ln={id,f,name:it?it.tip.n:id,tool:o&&o.p.length>1?"door":"draw",p:o?o.p.map(q=>q.slice()):[],d:o?o.d.map(q=>q.slice()):[],dirty:false};render();window.scrollTo(0,0);return}
   if(a==="esplt"){if(!esUp()||!ES.posMode||!ES.posSel)return;const r=el.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)),id=ES.posSel,xy=[Math.round(x*1e4)/1e4,Math.round(y*1e4)/1e4];
     const its=esItems(+el.dataset.f),nxt=its.find(i=>i.id!==id&&!ES.pos.has(i.id));ES.posSel=nxt?nxt.id:null;const sy=window.scrollY;ES.pos.set(id,xy);render();window.scrollTo(0,sy);esPosSave(id,xy);return}
   if(a==="eslf"){ES.L.f=+el.dataset.f;render();return}
@@ -3200,7 +3315,7 @@ document.addEventListener("click",async e=>{
   if(a==="pclr"){ES.PG=new Set();render();return}
   if(a==="pcreg"){const f=ES.pcf||1;esOpen((ES.pfx||"PORC")+f);ES.M.gl=new Set(ES.PG);ES.M.to=ES.PG.size?"QUEB":(ES.M.to||"OK");$("#sheet").innerHTML=esModalHTML();esFetchThumbs();return}
   if(a==="espz"){ES.pz=Math.max(1,Math.min(4,(ES.pz||1)+(+el.dataset.d)*.6));render();return}
-  if(a==="esfl"){const k=Math.max(0,Math.min(ES_FO.length-1,(ES_FO.indexOf(ES.floor)<0?ES_FO.indexOf(1):ES_FO.indexOf(ES.floor))+(+el.dataset.d)));ES.floor=ES_FO[k];ES.posMode=false;ES.posSel=null;ES.lan.pt=null;render();return}
+  if(a==="esfl"){const k=Math.max(0,Math.min(ES_FO.length-1,(ES_FO.indexOf(ES.floor)<0?ES_FO.indexOf(1):ES_FO.indexOf(ES.floor))+(+el.dataset.d)));ES.floor=ES_FO[k];ES.posMode=false;ES.posSel=null;ES.lan.pt=null;ES.ln=null;render();return}
   if(a==="espdfthis"){if(role==="eng"){ES.pdfSel=new Set([ES.floor]);ES.pdfO=ES.pdfO||{st:new Set(ES_ORDER),obs:true,draw:true,photos:true,td3:true};ES.pdfO.st=new Set(ES_ORDER);esPdfOpen()}return}
   if(a==="espdfgeral"){if(role==="eng"){ES.pdfSel=new Set(ES_FO.filter(f=>{const c=esCnt(esFloorData(f));return c.total-c.VIDRO-c.RETIRADA>0}));ES.pdfO=ES.pdfO||{st:new Set(ES_ORDER),obs:true,draw:true,photos:true,td3:true};ES.pdfO.st=new Set(ES_ORDER.filter(k=>k!=="VIDRO"));ES.pdfO.photos=false;ES.pdfO.td3=false;esPdfOpen()}return}
   if(a==="espdfopen"){if(role==="eng")esPdfOpen();return}
